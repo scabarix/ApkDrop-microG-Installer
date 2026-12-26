@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout android:orientation="vertical" android:padding="24dp" android:clipChildren="false"
+        android:layout_width="match_parent" android:layout_height="wrap_content">
+        <LinearLayout android:gravity="center_vertical"
+            android:layout_width="match_parent" android:layout_height="wrap_content">
+            <TextView android:text="ApkDrop" android:textAppearance="?attr/textAppearanceDisplaySmall"
+                android:textColor="?attr/colorPrimary" android:layout_weight="1"
+                android:layout_width="0dp" android:layout_height="wrap_content" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/settings"
+                style="@style/Widget.Material3.Button.TonalButton" android:text="Settings"
+                android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        </LinearLayout>
+        <com.google.android.material.card.MaterialCardView
+            app:cardBackgroundColor="?attr/colorPrimaryContainer" app:cardCornerRadius="28dp"
+            app:strokeWidth="0dp" android:layout_marginTop="16dp"
+            android:layout_width="match_parent" android:layout_height="wrap_content">
+            <TextView android:id="@+id/status" android:padding="20dp" android:textIsSelectable="true"
+                android:textColor="?attr/colorOnPrimaryContainer"
+                android:layout_width="match_parent" android:layout_height="wrap_content" />
+        </com.google.android.material.card.MaterialCardView>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/pick" android:text="Pick APK" android:textSize="16sp" 
+            app:cornerRadius="32dp" android:layout_marginTop="12dp"
+            android:layout_width="match_parent" android:layout_height="68dp" />
+        <com.google.android.material.button.MaterialButton style="@style/Widget.Material3.Button.TonalButton"
+            android:id="@+id/installer" android:text="Pick installer" android:textSize="16sp" 
+            app:cornerRadius="32dp" android:layout_marginTop="12dp"
+            android:layout_width="match_parent" android:layout_height="68dp" />
+        <com.google.android.material.textfield.TextInputLayout
+            android:hint="Installer package name" android:layout_marginTop="12dp"
+            android:layout_width="match_parent" android:layout_height="wrap_content">
+            <com.google.android.material.textfield.TextInputEditText android:id="@+id/pkg"
+                android:text="com.android.vending" android:inputType="textNoSuggestions"
+                android:layout_width="match_parent" android:layout_height="wrap_content" />
+        </com.google.android.material.textfield.TextInputLayout>
+        <com.google.android.material.button.MaterialButton style="?attr/materialButtonOutlinedStyle"
+            android:id="@+id/force" android:text="Force install (root)" android:textSize="16sp" 
+            app:cornerRadius="32dp" android:layout_marginTop="12dp"
+            android:layout_width="match_parent" android:layout_height="68dp" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/microg" android:text="Trigger microG" android:textSize="16sp" android:visibility="gone"
+            app:cornerRadius="32dp" android:layout_marginTop="12dp"
+            android:layout_width="match_parent" android:layout_height="68dp" />
+    </LinearLayout>
+</ScrollView>

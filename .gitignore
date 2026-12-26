@@ -1,0 +1,8 @@
+*.apk
+.cloud-attachments/
+.freebuff/
+local.properties
+.gradle/
+build/
+app/build/
+build-apk.sh
