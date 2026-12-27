@@ -2,7 +2,13 @@ package com.niko.apkdrop;
 
 import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInstaller;
+import java.io.FileInputStream;
 import android.content.res.Configuration;
 import android.content.res.TypedArray;
 import android.graphics.Canvas;
@@ -60,13 +66,15 @@ public class MainActivity extends AppCompatActivity {
     private static final String APKM = "application/x-apkm";
     private static final String ZIP = "application/zip";
     private static final String[] MIMES = {APK, XAPK, APKM, ZIP, "application/octet-stream"};
-    private static final int PICK = 1, RUN = 2, EXPORT = 3;
+    private static final String SPLIT_DONE = "com.niko.apkdrop.SPLIT_DONE";
+    private static final int PICK = 1, RUN = 2, EXPORT = 3, SAVE = 4;
     private final List<Uri> queue = new ArrayList<>();
     private int total;
     private String exportKind;
     private String lastPackage, lastVersion, lastSha, lastFile;
     private Uri apk;
     private TextView status;
+    private File pendingSave;
     private SharedPreferences prefs;
     private MaterialButton filling;
     private ClipDrawable fill;
@@ -104,8 +112,18 @@ public class MainActivity extends AppCompatActivity {
         action(R.id.installer, this::pickInstaller);
         action(R.id.microg, this::triggerMicrog);
         action(R.id.settings, this::showSettings);
+        action(R.id.extract, this::saveInstalled);
+        action(R.id.log, this::showLog);
+        IntentFilter filter = new IntentFilter(SPLIT_DONE);
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(splitResult, filter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(splitResult, filter);
+        }
         String saved = state == null ? null : state.getString("apk");
-        if (saved != null) setApk(Uri.parse(saved));
+        if (state == null && restoreQueue()) {
+            // the saved batch continues on its own
+        } else if (saved != null) setApk(Uri.parse(saved));
         else if (state == null && Intent.ACTION_VIEW.equals(getIntent().getAction())) setApk(getIntent().getData());
         else if (state == null && Intent.ACTION_SEND.equals(getIntent().getAction())) {
             setApk(getIntent().getParcelableExtra(Intent.EXTRA_STREAM));
@@ -169,6 +187,8 @@ public class MainActivity extends AppCompatActivity {
         tint(R.id.microg, softPrimary, c[2]);
         tint(R.id.installer, softSecondary, c[3]);
         tint(R.id.settings, softSecondary, c[3]);
+        tint(R.id.extract, softSecondary, c[3]);
+        tint(R.id.log, softSecondary, c[3]);
     }
 
     private void tint(int id, int background, int foreground) {
@@ -250,6 +270,10 @@ public class MainActivity extends AppCompatActivity {
         export.setText("Export install list");
         export.setOnClickListener(v -> { sheet.dismiss(); exportList(); });
         box.addView(export);
+        MaterialButton help = new MaterialButton(this);
+        help.setText("MicroG help");
+        help.setOnClickListener(v -> { sheet.dismiss(); showMicrogHelp(); });
+        box.addView(help);
         sheet.setContentView(box);
         sheet.show();
     }
@@ -286,7 +310,8 @@ public class MainActivity extends AppCompatActivity {
         if (!APK.equals(type)) {
             findViewById(R.id.microg).setVisibility(View.GONE);
             status.setText(prefix + "Picked: " + lastFile + "\nArchive " + type
-                    + ". Use Pick installer with an installer that handles split packages." + "\n" + microgInfo());
+                    + ". ApkDrop can send all its parts to Android." + "\n" + microgInfo());
+            askSplits(uri, prefix);
             return;
         }
         status.setText(prefix + "Picked: " + lastFile + "\nChecking signature...\n" + microgInfo());
@@ -320,9 +345,32 @@ public class MainActivity extends AppCompatActivity {
         next();
     }
 
+    /** Keeps the batch in the prefs, so a restart does not lose it. */
+    private void saveQueue() {
+        StringBuilder sb = new StringBuilder();
+        for (Uri u : queue) sb.append(u).append('\n');
+        prefs.edit().putString("queue", sb.toString()).putInt("total", total).apply();
+    }
+
+    private boolean restoreQueue() {
+        String savedQueue = prefs.getString("queue", "");
+        if (savedQueue == null || savedQueue.isEmpty()) return false;
+        List<Uri> uris = new ArrayList<>();
+        for (String line : savedQueue.split("\n")) if (!line.isEmpty()) uris.add(Uri.parse(line));
+        if (uris.isEmpty()) return false;
+        queue.clear();
+        queue.addAll(uris);
+        total = prefs.getInt("total", uris.size());
+        status.setText("Batch restored from the last run");
+        next();
+        return true;
+    }
+
     private void next() {
+        saveQueue();
         if (queue.isEmpty()) return;
         Uri uri = queue.remove(0);
+        saveQueue();
         String prefix = total > 1 ? "File " + (total - queue.size()) + " of " + total + "\n" : "";
         setApk(uri, prefix);
         if (prefs.getBoolean("auto", false)) triggerMicrog();
@@ -346,6 +394,8 @@ public class MainActivity extends AppCompatActivity {
         PackageInfo info = Build.VERSION.SDK_INT >= 33
                 ? pm.getPackageArchiveInfo(path, PackageManager.PackageInfoFlags.of(flags))
                 : pm.getPackageArchiveInfo(path, flags);
+        long size = copy.length();
+        String abis = abisOf(copy);
         copy.delete();
         if (info == null) {
             return "Cannot read the package info."
@@ -355,6 +405,23 @@ public class MainActivity extends AppCompatActivity {
         lastVersion = info.versionName + " (" + info.versionCode + ")";
         StringBuilder out = new StringBuilder();
         out.append(lastPackage).append(' ').append(lastVersion).append('\n');
+        out.append("Size: ").append(String.format(java.util.Locale.US, "%.1f MB", size / 1048576f)).append('\n');
+        if (info.applicationInfo != null) {
+            out.append("Min SDK: ").append(info.applicationInfo.minSdkVersion)
+                    .append(", target SDK: ").append(info.applicationInfo.targetSdkVersion).append('\n');
+        }
+        out.append("ABIs: ").append(abis).append('\n');
+        String[] perms = info.requestedPermissions;
+        if (perms != null && perms.length > 0) {
+            int shown = Math.min(perms.length, 8);
+            out.append("Permissions (").append(perms.length).append("): ");
+            for (int i = 0; i < shown; i++) {
+                String p = perms[i];
+                out.append(i == 0 ? "" : ", ").append(p.substring(p.lastIndexOf('.') + 1));
+            }
+            if (perms.length > shown) out.append(", and ").append(perms.length - shown).append(" more");
+            out.append('\n');
+        }
         Signature[] certs = Build.VERSION.SDK_INT >= 28 && info.signingInfo != null
                 ? info.signingInfo.getApkContentsSigners() : info.signatures;
         if (certs == null || certs.length == 0) {
@@ -365,6 +432,8 @@ public class MainActivity extends AppCompatActivity {
         out.append("Signer: ").append(holder(certs[0])).append('\n');
         out.append("SHA-256: ").append(lastSha).append('\n');
         out.append(compareWithInstalled(certs));
+        String older = versionWarning(info.versionCode);
+        if (older != null) out.append('\n').append(older);
         return out.toString();
     }
 
@@ -422,7 +491,7 @@ public class MainActivity extends AppCompatActivity {
         String when = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
                 .format(new java.util.Date());
         String row = when + '\t' + nz(lastPackage) + '\t' + nz(lastVersion) + '\t'
-                + nz(lastSha) + '\t' + nz(lastFile) + '\t' + result;
+                + nz(lastSha) + '\t' + nz(lastFile) + '\t' + result + '\t' + (apk == null ? "" : apk.toString());
         String log = prefs.getString("log", "");
         if (log.length() > 200000) log = log.substring(log.length() - 100000);
         prefs.edit().putString("log", log + row + '\n').apply();
@@ -435,8 +504,9 @@ public class MainActivity extends AppCompatActivity {
         for (String line : prefs.getString("log", "").split("\n")) {
             if (line.isEmpty()) continue;
             String[] parts = line.split("\t", -1);
-            String[] row = new String[6];
-            for (int i = 0; i < 6; i++) row[i] = i < parts.length ? parts[i] : "";
+            String[] row = new String[7];
+            for (int i = 0; i < 7; i++) row[i] = i < parts.length ? parts[i] : "";
+            row[6] = "null".equals(row[6]) ? "" : row[6];
             rows.add(row);
         }
         return rows;
@@ -521,6 +591,7 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         status.setText("Nothing answers the microG install action\n" + microgInfo());
+        showMicrogHelp();
     }
 
     private void pickInstaller() {
@@ -575,6 +646,14 @@ public class MainActivity extends AppCompatActivity {
             } else if (data.getData() != null) {
                 uris.add(data.getData());
             }
+            for (Uri uri : uris) {
+                try {
+                    getContentResolver().takePersistableUriPermission(uri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                } catch (Exception ignored) {
+                    // some pickers do not offer a lasting grant
+                }
+            }
             if (!uris.isEmpty()) setQueue(uris);
         }
         if (request == RUN) {
@@ -601,6 +680,283 @@ public class MainActivity extends AppCompatActivity {
                 status.setText("Export failed: " + e);
             }
         }
+        if (request == SAVE) {
+            if (result != RESULT_OK || data == null || data.getData() == null || pendingSave == null) {
+                status.setText("Save cancelled");
+                return;
+            }
+            try (InputStream in = new FileInputStream(pendingSave);
+                 OutputStream out = getContentResolver().openOutputStream(data.getData())) {
+                if (out == null) { status.setText("Save failed: cannot open the file"); return; }
+                byte[] buf = new byte[65536];
+                for (int n; (n = in.read(buf)) != -1; ) out.write(buf, 0, n);
+                status.setText("Saved " + pendingSave.getName());
+            } catch (Exception e) {
+                status.setText("Save failed: " + e);
+            } finally {
+                pendingSave.delete();
+                pendingSave = null;
+            }
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        try {
+            unregisterReceiver(splitResult);
+        } catch (Exception ignored) {
+            // not registered
+        }
+        super.onDestroy();
+    }
+
+    // ---- split archives -------------------------------------------------
+    private void askSplits(Uri uri, String prefix) {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Split archive")
+                .setMessage("Install every part of this archive in one Android session?")
+                .setPositiveButton("Install", (d, w) -> installSplits(uri, prefix))
+                .setNegativeButton("Cancel", (d, w) -> status.setText(prefix + "Picked: " + lastFile
+                        + "\nArchive " + mimeOf(uri) + ". Tap Pick installer to open it in another app."))
+                .show();
+    }
+
+    private void installSplits(Uri uri, String prefix) {
+        if (!getPackageManager().canRequestPackageInstalls()) {
+            status.setText("Allow installs for ApkDrop, then pick the archive again");
+            startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + getPackageName())));
+            return;
+        }
+        status.setText(prefix + "Reading " + lastFile + "...");
+        startFill(R.id.installer, true);
+        new Thread(() -> {
+            List<File> parts = new ArrayList<>();
+            String error = null;
+            try {
+                parts = unzipSplits(uri);
+            } catch (Exception e) {
+                error = e.toString();
+            }
+            final List<File> found = parts;
+            final String err = error;
+            runOnUiThread(() -> {
+                stopFill();
+                if (err != null || found.isEmpty()) {
+                    status.setText(prefix + "No .apk parts inside this archive"
+                            + (err == null ? "" : ": " + err));
+                    return;
+                }
+                startSession(found, prefix);
+            });
+        }).start();
+    }
+
+    private List<File> unzipSplits(Uri uri) throws Exception {
+        File dir = new File(getCacheDir(), "splits");
+        File[] old = dir.listFiles();
+        if (old != null) for (File f : old) f.delete();
+        if (!dir.exists() && !dir.mkdirs()) throw new Exception("cannot make a work folder");
+        List<File> parts = new ArrayList<>();
+        InputStream raw = getContentResolver().openInputStream(uri);
+        if (raw == null) throw new Exception("cannot read this file");
+        try (java.util.zip.ZipInputStream zip = new java.util.zip.ZipInputStream(raw)) {
+            byte[] buf = new byte[65536];
+            for (java.util.zip.ZipEntry e; (e = zip.getNextEntry()) != null; ) {
+                String name = new File(e.getName()).getName();
+                if (e.isDirectory() || !name.toLowerCase(java.util.Locale.US).endsWith(".apk")) continue;
+                File part = new File(dir, name);
+                try (OutputStream out = new FileOutputStream(part)) {
+                    for (int n; (n = zip.read(buf)) != -1; ) out.write(buf, 0, n);
+                }
+                parts.add(part);
+            }
+        }
+        return parts;
+    }
+
+    private void startSession(List<File> parts, String prefix) {
+        try {
+            PackageInstaller pi = getPackageManager().getPackageInstaller();
+            PackageInstaller.SessionParams params =
+                    new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+            PackageInstaller.Session s = pi.openSession(pi.createSession(params));
+            for (File part : parts) {
+                try (OutputStream out = s.openWrite(part.getName(), 0, part.length());
+                     InputStream in = new FileInputStream(part)) {
+                    byte[] buf = new byte[65536];
+                    for (int n; (n = in.read(buf)) != -1; ) out.write(buf, 0, n);
+                    s.fsync(out);
+                }
+            }
+            PendingIntent done = PendingIntent.getBroadcast(this, 0, new Intent(SPLIT_DONE),
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
+            s.commit(done.getIntentSender());
+            s.close();
+            startFill(R.id.installer, true);
+            status.setText(prefix + "Sent " + parts.size() + " parts to Android. Confirm the install.");
+        } catch (Exception e) {
+            stopFill();
+            status.setText(prefix + "Split install failed: " + e);
+        }
+    }
+
+    private final BroadcastReceiver splitResult = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            stopFill();
+            int code = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+            String msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
+            boolean ok = code == PackageInstaller.STATUS_SUCCESS;
+            String name = ok ? "1 (success)" : "failed (" + code + ")";
+            lastFile = lastFile == null ? "split archive" : lastFile;
+            addLog(name);
+            status.setText("Split install: " + name
+                    + (ok || msg == null ? "" : "\n" + msg));
+        }
+    };
+
+    // ---- save an installed APK ------------------------------------------
+    private void saveInstalled() {
+        android.widget.EditText input = new android.widget.EditText(this);
+        input.setHint("package name, like com.example.app");
+        if (lastPackage != null) input.setText(lastPackage);
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Save an installed APK")
+                .setMessage("After you delete the app you still keep its file.\nA split app is saved as one .apks archive.")
+                .setView(input)
+                .setPositiveButton("Save", (d, w) -> prepareInstalled(input.getText().toString().trim()))
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void prepareInstalled(String pkg) {
+        if (pkg.isEmpty()) { status.setText("Type a package name"); return; }
+        status.setText("Reading " + pkg + "...");
+        new Thread(() -> {
+            File out = null;
+            String error = null;
+            String title = pkg + ".apk";
+            try {
+                PackageInfo p = getPackageManager().getPackageInfo(pkg, 0);
+                List<String> paths = new ArrayList<>();
+                paths.add(p.applicationInfo.sourceDir);
+                if (p.applicationInfo.splitSourceDirs != null) {
+                    for (String split : p.applicationInfo.splitSourceDirs) paths.add(split);
+                }
+                File dir = new File(getCacheDir(), "save");
+                File[] old = dir.listFiles();
+                if (old != null) for (File f : old) f.delete();
+                if (!dir.exists() && !dir.mkdirs()) throw new Exception("cannot make a work folder");
+                String base = pkg + "-" + p.versionName;
+                if (paths.size() == 1) {
+                    title = base + ".apk";
+                    out = new File(dir, title);
+                    copy(new File(paths.get(0)), out);
+                } else {
+                    title = base + ".apks";
+                    out = new File(dir, title);
+                    try (java.util.zip.ZipOutputStream zip =
+                                 new java.util.zip.ZipOutputStream(new FileOutputStream(out))) {
+                        for (String path : paths) {
+                            File f = new File(path);
+                            zip.putNextEntry(new java.util.zip.ZipEntry(f.getName()));
+                            try (InputStream in = new FileInputStream(f)) {
+                                byte[] buf = new byte[65536];
+                                for (int n; (n = in.read(buf)) != -1; ) zip.write(buf, 0, n);
+                            }
+                            zip.closeEntry();
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                error = e.toString();
+            }
+            final File file = out;
+            final String err = error;
+            final String name = title;
+            runOnUiThread(() -> {
+                if (file == null) { status.setText("Cannot read " + pkg + ": " + err); return; }
+                pendingSave = file;
+                status.setText("Choose where to keep " + name);
+                startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("application/octet-stream")
+                        .putExtra(Intent.EXTRA_TITLE, name), SAVE);
+            });
+        }).start();
+    }
+
+    private static void copy(File from, File to) throws Exception {
+        try (InputStream in = new FileInputStream(from); OutputStream out = new FileOutputStream(to)) {
+            byte[] buf = new byte[65536];
+            for (int n; (n = in.read(buf)) != -1; ) out.write(buf, 0, n);
+        }
+    }
+
+    // ---- install log -----------------------------------------------------
+    private void showLog() {
+        List<String[]> rows = logRows();
+        if (rows.isEmpty()) { status.setText("The install log is empty"); return; }
+        List<String[]> newest = new ArrayList<>(rows);
+        java.util.Collections.reverse(newest);
+        String[] labels = new String[newest.size()];
+        for (int i = 0; i < labels.length; i++) {
+            String[] r = newest.get(i);
+            labels[i] = (r[1].isEmpty() ? r[4] : r[1]) + " " + r[2] + "\n" + r[0] + "  ->  " + r[5];
+        }
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Install log (" + rows.size() + ")")
+                .setItems(labels, (d, n) -> resend(newest.get(n)))
+                .setNeutralButton("Export", (d, w) -> exportList())
+                .setNegativeButton("Close", null)
+                .show();
+    }
+
+    private void resend(String[] row) {
+        String uri = row.length > 6 ? row[6] : "";
+        if (uri.isEmpty()) { status.setText("This entry has no saved file"); return; }
+        setApk(Uri.parse(uri), "From the log\n");
+    }
+
+    private void showMicrogHelp() {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("MicroG not found")
+                .setMessage("ApkDrop sends the APK to microG Companion.\n"
+                        + "Install microG Companion 0.3.10 or newer, allow installs for it, then try again.\n"
+                        + "To install without microG, use Pick installer.")
+                .setPositiveButton("microG page", (d, w) -> startActivity(new Intent(Intent.ACTION_VIEW,
+                        Uri.parse("https://github.com/microg/GmsCore/releases"))))
+                .setNegativeButton("Close", null)
+                .show();
+    }
+
+    private static String abisOf(File apk) {
+        java.util.TreeSet<String> found = new java.util.TreeSet<>();
+        try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(apk)) {
+            java.util.Enumeration<? extends java.util.zip.ZipEntry> e = zip.entries();
+            while (e.hasMoreElements()) {
+                String name = e.nextElement().getName();
+                if (!name.startsWith("lib/")) continue;
+                String[] parts = name.split("/");
+                if (parts.length > 2) found.add(parts[1]);
+            }
+        } catch (Exception e) {
+            return "unknown";
+        }
+        return found.isEmpty() ? "none (Java only)" : String.join(", ", found);
+    }
+
+    private String versionWarning(long newCode) {
+        try {
+            PackageInfo p = getPackageManager().getPackageInfo(lastPackage, 0);
+            long old = Build.VERSION.SDK_INT >= 28 ? p.getLongVersionCode() : p.versionCode;
+            if (newCode < old) {
+                return "OLDER than the installed version (" + old + "). Android will refuse this update.";
+            }
+        } catch (PackageManager.NameNotFoundException e) {
+            return null;
+        }
+        return null;
     }
 
     private static final class Backdrop extends Drawable {

@@ -7,8 +7,12 @@ A small Material 3 Android app that installs APKs through the microG Companion i
 - **Pick APK** with the Android file picker, or open an APK with ApkDrop
 - **Batch install:** pick several `.apk` files at once. ApkDrop goes through them one by one
 - **Trigger micro-g:** hands the APK to the microG Companion App Installer
-- **Pick installer:** send the APK to any installer activity on your device. `.xapk`, `.apkm` and `.apks` files go to an installer that handles them
-- **Inter** typeface, Material 3 shapes on the background, Material You colors, bouncy progress-fill buttons and a settings sheet
+- **Pick installer:** send the APK to any installer activity on your device
+- **Split archives:** pick an `.xapk`, `.apkm` or `.apks` file and ApkDrop unpacks every part and sends them to Android in one install session
+- **Save installed APK:** type a package name and save that app's APK (a split app is saved as one `.apks` archive) to any place you choose
+- **Details before install:** size, min and target SDK, ABIs, permissions, and a warning when the APK is older than the installed version
+- **Install log button:** shows the history in the app; tap an entry to load that file again, or export the list
+- **Inter Bold** typeface, pastel buttons with Material You colors, Material 3 shapes on the background, bouncy progress-fill buttons and a settings sheet
 - Share an APK to ApkDrop
 - Status card showing whether the microG installer was found
 - **Signature check** on the picked APK: SHA-256 of the signing certificate, the signer name, and a check against the installed version
@@ -73,7 +77,8 @@ Keep the keystore and the passwords out of git. All later updates must use the s
 
 ## Limitations
 
-- Single `.apk` files only. Split packages (`.apks`, `.xapk`) are not supported.
+- Split packages (`.apks`, `.xapk`) are installed part by part, not merged into one file. OBB data inside `.xapk` archives is not installed.
+- A batch continues after a restart of the app, but only while the file grants last.
 - Builds up to 5.0 were debug builds. Uninstall that version once before you install 6.0. Later updates install over each other.
 
 ## Troubleshooting
