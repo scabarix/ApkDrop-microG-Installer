@@ -24,6 +24,8 @@ import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.content.pm.Signature;
+import android.content.pm.SigningInfo;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
@@ -31,6 +33,14 @@ import android.view.View;
 import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.cert.CertificateFactory;
+import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -40,7 +50,9 @@ public class MainActivity extends AppCompatActivity {
     private static final String APK = "application/vnd.android.package-archive";
     private static final String VENDING = "com.android.vending";
     private static final String MICROG_ACTION = "org.microg.vending.action.INSTALL_PACKAGE";
-    private static final int PICK = 1, RUN = 2;
+    private static final int PICK = 1, RUN = 2, EXPORT = 3;
+    private String exportKind;
+    private String lastPackage, lastVersion, lastSha, lastFile;
     private Uri apk;
     private TextView status;
     private SharedPreferences prefs;
@@ -148,7 +160,10 @@ public class MainActivity extends AppCompatActivity {
         toggle(box, sheet, "Bouncy buttons", "bounce", true, false);
         toggle(box, sheet, "Haptic feedback", "haptics", true, false);
         toggle(box, sheet, "Trigger microG right after picking", "auto", false, false);
-        toggle(box, sheet, "Remember installer package", "remember", true, false);
+        MaterialButton export = new MaterialButton(this);
+        export.setText("Export install list");
+        export.setOnClickListener(v -> { sheet.dismiss(); exportList(); });
+        box.addView(export);
         sheet.setContentView(box);
         sheet.show();
     }
@@ -175,8 +190,173 @@ public class MainActivity extends AppCompatActivity {
     private void setApk(Uri uri) {
         if (uri == null) return;
         apk = uri;
-        status.setText("Picked: " + uri.getLastPathSegment() + "\n" + microgInfo());
+        lastFile = uri.getLastPathSegment();
+        lastPackage = lastVersion = lastSha = null;
+        status.setText("Picked: " + lastFile + "\nChecking signature...\n" + microgInfo());
         findViewById(R.id.microg).setVisibility(View.VISIBLE);
+        new Thread(() -> {
+            String text = inspect(uri);
+            runOnUiThread(() -> status.setText("Picked: " + lastFile + "\n" + text + "\n" + microgInfo()));
+        }).start();
+    }
+
+    private String inspect(Uri uri) {
+        File copy = new File(getCacheDir(), "inspect.apk");
+        try (InputStream in = getContentResolver().openInputStream(uri)) {
+            if (in == null) return "Cannot read this file";
+            try (OutputStream out = new FileOutputStream(copy)) {
+                byte[] buf = new byte[65536];
+                for (int n; (n = in.read(buf)) != -1; ) out.write(buf, 0, n);
+            }
+        } catch (Exception e) {
+            return "Cannot read this file: " + e;
+        }
+        PackageManager pm = getPackageManager();
+        String path = copy.getAbsolutePath();
+        int flags = Build.VERSION.SDK_INT >= 28
+                ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
+        PackageInfo info = Build.VERSION.SDK_INT >= 33
+                ? pm.getPackageArchiveInfo(path, PackageManager.PackageInfoFlags.of(flags))
+                : pm.getPackageArchiveInfo(path, flags);
+        copy.delete();
+        if (info == null) return "Cannot read the package info";
+        lastPackage = info.packageName;
+        lastVersion = info.versionName + " (" + info.versionCode + ")";
+        StringBuilder out = new StringBuilder();
+        out.append(lastPackage).append(' ').append(lastVersion).append('\n');
+        Signature[] certs = Build.VERSION.SDK_INT >= 28 && info.signingInfo != null
+                ? info.signingInfo.getApkContentsSigners() : info.signatures;
+        if (certs == null || certs.length == 0) {
+            out.append("Signer: unknown (split APK, not read yet)");
+            return out.toString();
+        }
+        lastSha = sha256(certs[0]);
+        out.append("Signer: ").append(holder(certs[0])).append('\n');
+        out.append("SHA-256: ").append(lastSha).append('\n');
+        out.append(compareWithInstalled(certs));
+        return out.toString();
+    }
+
+    private String holder(Signature cert) {
+        try {
+            X509Certificate x = (X509Certificate) CertificateFactory.getInstance("X.509")
+                    .generateCertificate(new java.io.ByteArrayInputStream(cert.toByteArray()));
+            return x.getSubjectX500Principal().getName();
+        } catch (Exception e) {
+            return "unknown";
+        }
+    }
+
+    private static String sha256(Signature cert) {
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest(cert.toByteArray());
+            StringBuilder hex = new StringBuilder();
+            for (byte b : hash) hex.append(String.format("%02x", b));
+            return hex.toString();
+        } catch (Exception e) {
+            return "unknown";
+        }
+    }
+
+    private Signature[] installedCerts(String pkg) {
+        try {
+            PackageManager pm = getPackageManager();
+            if (Build.VERSION.SDK_INT >= 28) {
+                PackageInfo p = pm.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES);
+                SigningInfo info = p.signingInfo;
+                if (info == null) return null;
+                return info.hasMultipleSigners()
+                        ? info.getApkContentsSigners()
+                        : info.getSigningCertificateHistory();
+            }
+            PackageInfo p = pm.getPackageInfo(pkg, PackageManager.GET_SIGNATURES);
+            return p.signatures;
+        } catch (PackageManager.NameNotFoundException e) {
+            return null;
+        }
+    }
+
+    private String compareWithInstalled(Signature[] apkCerts) {
+        Signature[] old = installedCerts(lastPackage);
+        if (old == null || old.length == 0) return "Not installed yet";
+        for (Signature a : apkCerts) {
+            for (Signature b : old) {
+                if (a.equals(b)) return "Signer matches the installed version";
+            }
+        }
+        return "Signer DIFFERS from the installed version. Android will refuse this update.";
+    }
+
+    private void addLog(String result) {
+        String when = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
+                .format(new java.util.Date());
+        String row = when + '\t' + nz(lastPackage) + '\t' + nz(lastVersion) + '\t'
+                + nz(lastSha) + '\t' + nz(lastFile) + '\t' + result;
+        String log = prefs.getString("log", "");
+        if (log.length() > 200000) log = log.substring(log.length() - 100000);
+        prefs.edit().putString("log", log + row + '\n').apply();
+    }
+
+    private static String nz(String s) { return s == null ? "" : s; }
+
+    private List<String[]> logRows() {
+        List<String[]> rows = new ArrayList<>();
+        for (String line : prefs.getString("log", "").split("\n")) {
+            if (line.isEmpty()) continue;
+            String[] parts = line.split("\t", -1);
+            String[] row = new String[6];
+            for (int i = 0; i < 6; i++) row[i] = i < parts.length ? parts[i] : "";
+            rows.add(row);
+        }
+        return rows;
+    }
+
+    private void exportList() {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Export install list")
+                .setItems(new String[]{"JSON", "CSV"}, (d, which) -> {
+                    exportKind = which == 0 ? "json" : "csv";
+                    startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                            .addCategory(Intent.CATEGORY_OPENABLE)
+                            .setType(which == 0 ? "application/json" : "text/csv")
+                            .putExtra(Intent.EXTRA_TITLE, "apkdrop-installs." + exportKind), EXPORT);
+                })
+                .show();
+    }
+
+    private String exportBody() {
+        List<String[]> rows = logRows();
+        StringBuilder out = new StringBuilder();
+        if ("json".equals(exportKind)) {
+            out.append("[\n");
+            for (int i = 0; i < rows.size(); i++) {
+                String[] r = rows.get(i);
+                out.append("  {\"when\":").append(json(r[0]))
+                        .append(",\"package\":").append(json(r[1]))
+                        .append(",\"version\":").append(json(r[2]))
+                        .append(",\"signer_sha256\":").append(json(r[3]))
+                        .append(",\"file\":").append(json(r[4]))
+                        .append(",\"result\":").append(json(r[5])).append('}');
+                out.append(i + 1 < rows.size() ? ",\n" : "\n");
+            }
+            out.append("]\n");
+        } else {
+            out.append("when,package,version,signer_sha256,file,result\n");
+            for (String[] r : rows) {
+                out.append(csv(r[0])).append(',').append(csv(r[1])).append(',').append(csv(r[2]))
+                        .append(',').append(csv(r[3])).append(',').append(csv(r[4])).append(',')
+                        .append(csv(r[5])).append('\n');
+            }
+        }
+        return out.toString();
+    }
+
+    private static String json(String s) {
+        return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+    }
+
+    private static String csv(String s) {
+        return "\"" + s.replace("\"", "\"\"") + "\"";
     }
 
     private String microgInfo() {
@@ -256,6 +436,20 @@ public class MainActivity extends AppCompatActivity {
             stopFill();
             String extra = data == null || data.getExtras() == null ? "" : "\n" + data.getExtras().keySet();
             status.setText("Installer closed, result: " + resultName(result) + extra);
+            addLog(resultName(result));
+        }
+        if (request == EXPORT) {
+            if (result != RESULT_OK || data == null || data.getData() == null) {
+                status.setText("Export cancelled");
+                return;
+            }
+            try (OutputStream out = getContentResolver().openOutputStream(data.getData())) {
+                if (out == null) { status.setText("Export failed: cannot open the file"); return; }
+                out.write(exportBody().getBytes(StandardCharsets.UTF_8));
+                status.setText("Exported " + logRows().size() + " entries to " + exportKind.toUpperCase());
+            } catch (Exception e) {
+                status.setText("Export failed: " + e);
+            }
         }
     }
 

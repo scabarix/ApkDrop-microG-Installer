@@ -10,6 +10,8 @@ A small Material 3 Android app that installs APKs through the microG Companion i
 - Material You colors, bouncy progress-fill buttons and a settings sheet
 - Share an APK to ApkDrop
 - Status card showing whether the microG installer was found
+- **Signature check** on the picked APK: SHA-256 of the signing certificate, the signer name, and a check against the installed version
+- **Install log** kept on the device, exportable as JSON or CSV from Settings
 
 ## Requirements
 
@@ -79,6 +81,9 @@ ApkDrop shows the result of the installer:
 
 - `1 (success)` — the installer finished the install.
 - `0 (cancelled)` — the install was cancelled. Check the requirements above, then try reinstalling ApkDrop.
+- `Signer DIFFERS from the installed version` — the new APK is signed with another key. Android refuses such an update. Get the APK from the same source as the installed app, or uninstall the old app first (this erases its data).
+- `Signer matches the installed version` — the update will install over the old app and keep its data.
+- `Signer: unknown (split APK, not read yet)` — ApkDrop cannot read the signature of split APKs yet.
 
 Older versions showed the raw result code `-1`, which is the same as `1 (success)`.
 
