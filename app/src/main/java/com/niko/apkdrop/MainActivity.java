@@ -89,6 +89,11 @@ public class MainActivity extends AppCompatActivity {
         if (night && prefs.getBoolean("black", false)) getTheme().applyStyle(R.style.PureBlack, true);
         setContentView(R.layout.main);
         findViewById(R.id.root).setBackground(new Backdrop(shapes()));
+        pastel();
+        androidx.core.view.WindowInsetsControllerCompat ctl =
+                new androidx.core.view.WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView());
+        ctl.setAppearanceLightStatusBars(!night);
+        ctl.setAppearanceLightNavigationBars(!night);
         status = findViewById(R.id.status);
         status.setText("No APK yet\n" + microgInfo());
         action(R.id.pick, () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
@@ -116,6 +121,39 @@ public class MainActivity extends AppCompatActivity {
         for (int i = 0; i < out.length; i++) out[i] = a.getColor(i, 0);
         a.recycle();
         return out;
+    }
+
+    private static int mix(int from, int to, float t) {
+        int a = Math.round(((from >> 24) & 0xFF) * (1 - t) + ((to >> 24) & 0xFF) * t);
+        int r = Math.round(((from >> 16) & 0xFF) * (1 - t) + ((to >> 16) & 0xFF) * t);
+        int g = Math.round(((from >> 8) & 0xFF) * (1 - t) + ((to >> 8) & 0xFF) * t);
+        int b = Math.round((from & 0xFF) * (1 - t) + (to & 0xFF) * t);
+        return (a << 24) | (r << 16) | (g << 8) | b;
+    }
+
+    /** Softens the Material You container colors so the buttons look pastel. */
+    private void pastel() {
+        int[] attrs = {com.google.android.material.R.attr.colorPrimaryContainer,
+                com.google.android.material.R.attr.colorSecondaryContainer,
+                com.google.android.material.R.attr.colorOnPrimaryContainer,
+                com.google.android.material.R.attr.colorOnSecondaryContainer,
+                android.R.attr.colorBackground};
+        int[] c = new int[attrs.length];
+        TypedArray a = getTheme().obtainStyledAttributes(attrs);
+        for (int i = 0; i < c.length; i++) c[i] = a.getColor(i, 0);
+        a.recycle();
+        int softPrimary = mix(c[0], c[4], 0.45f);
+        int softSecondary = mix(c[1], c[4], 0.45f);
+        tint(R.id.pick, softPrimary, c[2]);
+        tint(R.id.microg, softPrimary, c[2]);
+        tint(R.id.installer, softSecondary, c[3]);
+        tint(R.id.settings, softSecondary, c[3]);
+    }
+
+    private void tint(int id, int background, int foreground) {
+        MaterialButton b = findViewById(id);
+        b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(background));
+        b.setTextColor(foreground);
     }
 
     private void action(int id, Runnable task) {
