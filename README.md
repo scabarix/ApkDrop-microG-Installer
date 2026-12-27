@@ -5,10 +5,10 @@ A small Material 3 Android app that installs APKs through the microG Companion i
 ## Features
 
 - **Pick APK** with the Android file picker, or open an APK with ApkDrop
-- **Batch install:** pick several `.apk` files at once. ApkDrop goes through them one by one
+- **Batch install:** pick several `.apk` files at once. ApkDrop goes through them one by one, and a saved batch continues after a restart of the app
 - **Trigger micro-g:** hands the APK to the microG Companion App Installer
 - **Pick installer:** send the APK to any installer activity on your device
-- **Split archives:** pick an `.xapk`, `.apkm` or `.apks` file and ApkDrop unpacks every part and sends them to Android in one install session
+- **Split archives:** pick an `.xapk`, `.apkm` or `.apks` file and ApkDrop unpacks every part and sends them to Android in one install session. The base `.apk` goes first, then the splits. To merge splits into a single `.apk` instead, use [AntiSplit-M](https://github.com/AbdurazaaqMohammed/AntiSplit-M)
 - **Save installed APK:** type a package name and save that app's APK (a split app is saved as one `.apks` archive) to any place you choose
 - **Details before install:** size, min and target SDK, ABIs, permissions, and a warning when the APK is older than the installed version
 - **Install log button:** shows the history in the app; tap an entry to load that file again, or export the list
@@ -17,6 +17,8 @@ A small Material 3 Android app that installs APKs through the microG Companion i
 - Status card showing whether the microG installer was found
 - **Signature check** on the picked APK: SHA-256 of the signing certificate, the signer name, and a check against the installed version
 - **Install log** kept on the device, exportable as JSON or CSV from Settings
+- **MicroG help** dialog, with a link to the microG releases page, when the microG installer is not found
+- **Settings:** theme (System, Light, Dark), Material You colors, pure black in dark mode, bouncy buttons, haptic feedback, and "Trigger microG right after picking"
 
 ## Requirements
 
@@ -29,6 +31,17 @@ ApkDrop only works on a de-Googled setup:
   - **App Installer** enabled in microG settings
   - Companion allowed to install apps
   - ApkDrop allowed when microG asks
+
+## Releases
+
+Every version gets its own release and its own git tag:
+
+- `v9.1` — ApkDrop 9.1 (latest)
+- `v9.0` — ApkDrop 9.0
+- `v8.3` — ApkDrop 8.3
+- `ApkDropV2` — the old single release, holds 8.2
+
+Get the newest APK from the [Releases page](https://github.com/scabarix/ApkDrop-microG-Installer/releases/latest). The file name is always `ApkDropV2-<version>-release.apk`.
 
 ## Build
 
@@ -90,6 +103,11 @@ ApkDrop shows the result of the installer:
 - `Signer DIFFERS from the installed version` — the new APK is signed with another key. Android refuses such an update. Get the APK from the same source as the installed app, or uninstall the old app first (this erases its data).
 - `Signer matches the installed version` — the update will install over the old app and keep its data.
 - `Signer: unknown (split APK, not read yet)` — ApkDrop cannot read the signature of split APKs yet.
+- `OLDER than the installed version` — the picked APK has a lower version code than the app on the device. Android refuses a downgrade.
+- `Split install: failed (...)` — Android did not install the split archive. The card shows the system message after the code.
+- `No base .apk inside this archive` / `The parts belong to different apps` — the archive is broken or holds more than one app. Pick another file.
+- `Nothing answers the microG install action` — the microG installer is missing or turned off. The MicroG help dialog opens with a link.
+- Split install asks for your confirmation in a system dialog. If it does not show up, look for the install notification.
 
 Older versions showed the raw result code `-1`, which is the same as `1 (success)`.
 
