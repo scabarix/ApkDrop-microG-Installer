@@ -1,4 +1,7 @@
 *.apk
+*.jks
+*.keystore
+keystore.properties
 .cloud-attachments/
 .freebuff/
 local.properties

@@ -29,16 +29,49 @@ ApkDrop only works on a de-Googled setup:
 2. On GitHub, open **Actions**, select **build apk** and run it.
 3. Download the `ApkDrop` artifact, unzip it and install the APK.
 
+The artifact from Actions is a debug build. It is signed with the debug key, so it cannot update an APK from the Releases page. Uninstall the old app first.
+
 To build locally, use JDK 17, Gradle 8.9 and the Android SDK (API 35):
 
 ```bash
 gradle assembleDebug
 ```
 
+### Release build
+
+APKs on the Releases page are signed with a private release key. The key is not in this repo.
+
+Make a key once, then keep it safe:
+
+```bash
+mkdir -p ~/.config/apkdrop
+keytool -genkeypair -keystore ~/.config/apkdrop/apkdrop-release.jks \
+  -alias apkdrop -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=ApkDrop"
+```
+
+Write the passwords to `~/.config/apkdrop/keystore.properties`:
+
+```properties
+storeFile=/home/you/.config/apkdrop/apkdrop-release.jks
+storePassword=your-store-password
+keyAlias=apkdrop
+keyPassword=your-key-password
+```
+
+Then run:
+
+```bash
+gradle assembleRelease
+```
+
+Gradle reads the key from that file. If the file is missing, the build makes an unsigned release APK.
+
+Keep the keystore and the passwords out of git. All later updates must use the same key, or Android refuses the install.
+
 ## Limitations
 
 - Single `.apk` files only. Split packages (`.apks`, `.xapk`) are not supported.
-- Builds are debug builds. You may need to uninstall the old version before installing a new one.
+- Builds up to 5.0 were debug builds. Uninstall that version once before you install 6.0. Later updates install over each other.
 
 ## Troubleshooting
 
