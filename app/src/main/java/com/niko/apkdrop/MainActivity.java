@@ -333,8 +333,12 @@ public class MainActivity extends AppCompatActivity {
     private String mimeOf(Uri uri) {
         String byName = mimeByName(uri.getLastPathSegment());
         if (!APK.equals(byName)) return byName;
-        String type = getContentResolver().getType(uri);
-        if (XAPK.equals(type) || APKM.equals(type) || ZIP.equals(type)) return type;
+        try {
+            String type = getContentResolver().getType(uri);
+            if (XAPK.equals(type) || APKM.equals(type) || ZIP.equals(type)) return type;
+        } catch (Exception ignored) {
+            // the grant may be gone; treat the file as a plain apk
+        }
         return APK;
     }
 
@@ -367,8 +371,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void next() {
-        saveQueue();
-        if (queue.isEmpty()) return;
+        if (queue.isEmpty()) { saveQueue(); return; }
         Uri uri = queue.remove(0);
         saveQueue();
         String prefix = total > 1 ? "File " + (total - queue.size()) + " of " + total + "\n" : "";
@@ -596,12 +599,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void pickInstaller() {
         if (apk == null) { status.setText("Pick an APK first"); return; }
-        if (!getPackageManager().canRequestPackageInstalls()) {
-            status.setText("Allow installs for ApkDrop, then tap Pick installer again");
-            startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                    Uri.parse("package:" + getPackageName())));
-            return;
-        }
+        if (!askInstallPermission()) return;
         Map<String, Intent> targets = new LinkedHashMap<>();
         for (String action : new String[]{Intent.ACTION_VIEW, Intent.ACTION_INSTALL_PACKAGE}) {
             Intent base = new Intent(action).setDataAndType(apk, mimeOf(apk))
@@ -722,12 +720,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void installSplits(Uri uri, String prefix) {
-        if (!getPackageManager().canRequestPackageInstalls()) {
-            status.setText("Allow installs for ApkDrop, then pick the archive again");
-            startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                    Uri.parse("package:" + getPackageName())));
-            return;
-        }
+        if (busy) return;
+        if (!askInstallPermission()) return;
         status.setText(prefix + "Reading " + lastFile + "...");
         startFill(R.id.installer, true);
         new Thread(() -> {
@@ -741,15 +735,62 @@ public class MainActivity extends AppCompatActivity {
             final List<File> found = parts;
             final String err = error;
             runOnUiThread(() -> {
-                stopFill();
-                if (err != null || found.isEmpty()) {
-                    status.setText(prefix + "No .apk parts inside this archive"
-                            + (err == null ? "" : ": " + err));
-                    return;
-                }
+                if (err != null) { stopFill(); status.setText(prefix + "Cannot read this archive: " + err); return; }
+                String problem = describeSplits(found);
+                if (problem != null) { stopFill(); status.setText(prefix + problem); return; }
                 startSession(found, prefix);
             });
         }).start();
+    }
+
+    private boolean askInstallPermission() {
+        if (getPackageManager().canRequestPackageInstalls()) return true;
+        status.setText("Allow installs for ApkDrop, then try again");
+        startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:" + getPackageName())));
+        return false;
+    }
+
+    /** Checks the unpacked parts and puts the base apk first. Returns null when all is well. */
+    private String describeSplits(List<File> parts) {
+        if (parts.isEmpty()) return "No .apk parts inside this archive.";
+        File base = null;
+        PackageInfo baseInfo = null;
+        List<File> splits = new ArrayList<>();
+        List<File> unknown = new ArrayList<>();
+        String pkg = null;
+        for (File part : parts) {
+            PackageInfo info = archiveInfo(part);
+            if (info == null) { unknown.add(part); continue; }
+            if (pkg == null) pkg = info.packageName;
+            else if (!pkg.equals(info.packageName)) {
+                return "The parts belong to different apps: " + pkg + " and " + info.packageName + ".";
+            }
+            if (info.splitNames != null && info.splitNames.length > 0) splits.add(part);
+            else if (base == null) { base = part; baseInfo = info; }
+            else unknown.add(part);
+        }
+        if (base == null) return "No base .apk inside this archive.";
+        parts.clear();
+        parts.add(base);
+        parts.addAll(splits);
+        parts.addAll(unknown);
+        lastPackage = pkg;
+        lastVersion = nz(baseInfo.versionName) + " (" + baseInfo.versionCode + ")";
+        Signature[] certs = baseInfo.signingInfo != null
+                ? baseInfo.signingInfo.getApkContentsSigners() : baseInfo.signatures;
+        lastSha = certs != null && certs.length > 0 ? sha256(certs[0]) : null;
+        return null;
+    }
+
+    private PackageInfo archiveInfo(File apk) {
+        try {
+            int flags = Build.VERSION.SDK_INT >= 28
+                    ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
+            return getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(), flags);
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private List<File> unzipSplits(Uri uri) throws Exception {
@@ -766,8 +807,10 @@ public class MainActivity extends AppCompatActivity {
                 String name = new File(e.getName()).getName();
                 if (e.isDirectory() || !name.toLowerCase(java.util.Locale.US).endsWith(".apk")) continue;
                 File part = new File(dir, name);
+                int n = 1;
+                while (part.exists()) part = new File(dir, n++ + "_" + name);
                 try (OutputStream out = new FileOutputStream(part)) {
-                    for (int n; (n = zip.read(buf)) != -1; ) out.write(buf, 0, n);
+                    for (int read; (read = zip.read(buf)) != -1; ) out.write(buf, 0, read);
                 }
                 parts.add(part);
             }
@@ -776,26 +819,30 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void startSession(List<File> parts, String prefix) {
+        PackageInstaller pi = getPackageManager().getPackageInstaller();
+        int id = -1;
         try {
-            PackageInstaller pi = getPackageManager().getPackageInstaller();
             PackageInstaller.SessionParams params =
                     new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
-            PackageInstaller.Session s = pi.openSession(pi.createSession(params));
-            for (File part : parts) {
-                try (OutputStream out = s.openWrite(part.getName(), 0, part.length());
-                     InputStream in = new FileInputStream(part)) {
-                    byte[] buf = new byte[65536];
-                    for (int n; (n = in.read(buf)) != -1; ) out.write(buf, 0, n);
-                    s.fsync(out);
+            id = pi.createSession(params);
+            try (PackageInstaller.Session s = pi.openSession(id)) {
+                for (File part : parts) {
+                    try (OutputStream out = s.openWrite(part.getName(), 0, part.length());
+                         InputStream in = new FileInputStream(part)) {
+                        byte[] buf = new byte[65536];
+                        for (int n; (n = in.read(buf)) != -1; ) out.write(buf, 0, n);
+                        s.fsync(out);
+                    }
                 }
+                PendingIntent done = PendingIntent.getBroadcast(this, id, new Intent(SPLIT_DONE),
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
+                s.commit(done.getIntentSender());
             }
-            PendingIntent done = PendingIntent.getBroadcast(this, 0, new Intent(SPLIT_DONE),
-                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
-            s.commit(done.getIntentSender());
-            s.close();
-            startFill(R.id.installer, true);
             status.setText(prefix + "Sent " + parts.size() + " parts to Android. Confirm the install.");
         } catch (Exception e) {
+            if (id != -1) {
+                try { pi.abandonSession(id); } catch (Exception ignored) { /* nothing left to clean */ }
+            }
             stopFill();
             status.setText(prefix + "Split install failed: " + e);
         }
@@ -803,15 +850,25 @@ public class MainActivity extends AppCompatActivity {
 
     private final BroadcastReceiver splitResult = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
-            stopFill();
             int code = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
-            String msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
+            if (code == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                Intent ask = intent.getParcelableExtra(Intent.EXTRA_INTENT);
+                if (ask == null) return;
+                try {
+                    startActivity(ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                } catch (RuntimeException e) {
+                    stopFill();
+                    status.setText("Confirm the install from the notification.");
+                }
+                return;
+            }
+            stopFill();
             boolean ok = code == PackageInstaller.STATUS_SUCCESS;
+            String msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
             String name = ok ? "1 (success)" : "failed (" + code + ")";
             lastFile = lastFile == null ? "split archive" : lastFile;
             addLog(name);
-            status.setText("Split install: " + name
-                    + (ok || msg == null ? "" : "\n" + msg));
+            status.setText("Split install: " + name + (ok || msg == null ? "" : "\n" + msg));
         }
     };
 
@@ -902,7 +959,8 @@ public class MainActivity extends AppCompatActivity {
         String[] labels = new String[newest.size()];
         for (int i = 0; i < labels.length; i++) {
             String[] r = newest.get(i);
-            labels[i] = (r[1].isEmpty() ? r[4] : r[1]) + " " + r[2] + "\n" + r[0] + "  ->  " + r[5];
+            String who = r[1].isEmpty() ? r[4] : r[1];
+            labels[i] = (who + " " + r[2]).trim() + "\n" + r[0] + "  ->  " + r[5];
         }
         new MaterialAlertDialogBuilder(this)
                 .setTitle("Install log (" + rows.size() + ")")
@@ -915,7 +973,11 @@ public class MainActivity extends AppCompatActivity {
     private void resend(String[] row) {
         String uri = row.length > 6 ? row[6] : "";
         if (uri.isEmpty()) { status.setText("This entry has no saved file"); return; }
-        setApk(Uri.parse(uri), "From the log\n");
+        try {
+            setApk(Uri.parse(uri), "From the log\n");
+        } catch (Exception e) {
+            status.setText("Cannot open this file any more: " + e);
+        }
     }
 
     private void showMicrogHelp() {
