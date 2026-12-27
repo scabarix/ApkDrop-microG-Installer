@@ -28,13 +28,9 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.View;
-import android.widget.EditText;
 import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import java.io.*;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -70,13 +66,9 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.main);
         status = findViewById(R.id.status);
         status.setText("No APK yet\n" + microgInfo());
-        if (prefs.getBoolean("remember", true)) {
-            ((EditText) findViewById(R.id.pkg)).setText(prefs.getString("pkg", VENDING));
-        }
         action(R.id.pick, () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE).setType(APK), PICK));
         action(R.id.installer, this::pickInstaller);
-        action(R.id.force, this::forceInstall);
         action(R.id.microg, this::triggerMicrog);
         action(R.id.settings, this::showSettings);
         String saved = state == null ? null : state.getString("apk");
@@ -271,52 +263,5 @@ public class MainActivity extends AppCompatActivity {
         if (result == RESULT_OK) return "1 (success)";
         if (result == RESULT_CANCELED) return "0 (cancelled)";
         return "unknown (" + result + ")";
-    }
-
-    private void forceInstall() {
-        Uri uri = apk;
-        EditText field = findViewById(R.id.pkg);
-        String pkg = field.getText().toString().trim();
-        if (uri == null) { status.setText("Pick an APK first"); return; }
-        if (!pkg.matches("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")) { status.setText("Bad package name"); return; }
-        status.setText("Installing as " + pkg);
-        if (prefs.getBoolean("remember", true)) prefs.edit().putString("pkg", pkg).apply();
-        startFill(R.id.force, false);
-        ClipDrawable bar = fill;
-        new Thread(() -> {
-            String out;
-            try {
-                File f = new File(getCacheDir(), "pick.apk");
-                try (InputStream in = getContentResolver().openInputStream(uri)) {
-                    Files.copy(in, f.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                }
-                Process p = new ProcessBuilder("su", "-c", "pm install -r -i " + pkg + " -S " + f.length())
-                        .redirectErrorStream(true).start();
-                try (OutputStream o = p.getOutputStream()) {
-                    try (InputStream src = new FileInputStream(f)) {
-                        byte[] buf = new byte[65536];
-                        long sent = 0;
-                        for (int n; (n = src.read(buf)) != -1; ) {
-                            o.write(buf, 0, n);
-                            sent += n;
-                            int level = (int) (sent * 9000 / f.length());
-                            runOnUiThread(() -> bar.setLevel(level));
-                        }
-                    }
-                } catch (IOException ignored) {
-                    // pm quit early; its message is read below
-                }
-                StringBuilder text = new StringBuilder();
-                try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
-                    for (String line; (line = r.readLine()) != null; ) text.append(line).append('\n');
-                }
-                out = text + "Exit " + p.waitFor();
-                f.delete();
-            } catch (Exception e) {
-                out = "Failed: " + e;
-            }
-            String shown = out;
-            runOnUiThread(() -> { stopFill(); status.setText(shown); });
-        }).start();
     }
 }

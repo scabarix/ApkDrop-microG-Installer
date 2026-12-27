@@ -29,17 +29,6 @@
             android:id="@+id/installer" android:text="Pick installer" android:textSize="16sp" 
             app:cornerRadius="32dp" android:layout_marginTop="12dp"
             android:layout_width="match_parent" android:layout_height="68dp" />
-        <com.google.android.material.textfield.TextInputLayout
-            android:hint="Installer package name" android:layout_marginTop="12dp"
-            android:layout_width="match_parent" android:layout_height="wrap_content">
-            <com.google.android.material.textfield.TextInputEditText android:id="@+id/pkg"
-                android:text="com.android.vending" android:inputType="textNoSuggestions"
-                android:layout_width="match_parent" android:layout_height="wrap_content" />
-        </com.google.android.material.textfield.TextInputLayout>
-        <com.google.android.material.button.MaterialButton style="?attr/materialButtonOutlinedStyle"
-            android:id="@+id/force" android:text="Force install (root)" android:textSize="16sp" 
-            app:cornerRadius="32dp" android:layout_marginTop="12dp"
-            android:layout_width="match_parent" android:layout_height="68dp" />
         <com.google.android.material.button.MaterialButton
             android:id="@+id/microg" android:text="Trigger microG" android:textSize="16sp" android:visibility="gone"
             app:cornerRadius="32dp" android:layout_marginTop="12dp"

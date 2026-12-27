@@ -7,7 +7,6 @@ A small Material 3 Android app that installs APKs through the microG Companion i
 - **Pick APK** with the Android file picker, or open an APK with ApkDrop
 - **Trigger micro-g:** hands the APK to the microG Companion App Installer
 - **Pick installer:** send the APK to any installer activity on your device
-- **Force-installer (root):** installs with `pm install -i <package>`
 - Material You colors, bouncy progress-fill buttons and a settings sheet
 - Share an APK to ApkDrop
 - Status card showing whether the microG installer was found
@@ -23,7 +22,6 @@ ApkDrop only works on a de-Googled setup:
   - **App Installer** enabled in microG settings
   - Companion allowed to install apps
   - ApkDrop allowed when microG asks
-- For **Force-installer:** root access
 
 ## Build
 
@@ -40,7 +38,6 @@ gradle assembleDebug
 ## Limitations
 
 - Single `.apk` files only. Split packages (`.apks`, `.xapk`) are not supported.
-- **Force-installer** sets the installer name, but Android still records that the install was started from the shell. Apps that check the initiator can tell.
 - Builds are debug builds. You may need to uninstall the old version before installing a new one.
 
 ## Troubleshooting
