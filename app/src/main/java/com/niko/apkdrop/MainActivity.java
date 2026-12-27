@@ -263,8 +263,14 @@ public class MainActivity extends AppCompatActivity {
         if (request == RUN) {
             stopFill();
             String extra = data == null || data.getExtras() == null ? "" : "\n" + data.getExtras().keySet();
-            status.setText("Installer closed, result code " + result + extra);
+            status.setText("Installer closed, result: " + resultName(result) + extra);
         }
+    }
+
+    private static String resultName(int result) {
+        if (result == RESULT_OK) return "1 (success)";
+        if (result == RESULT_CANCELED) return "0 (cancelled)";
+        return "unknown (" + result + ")";
     }
 
     private void forceInstall() {

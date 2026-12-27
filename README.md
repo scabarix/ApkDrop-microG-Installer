@@ -14,7 +14,10 @@ A small Material 3 Android app that installs APKs through the microG Companion i
 
 ## Requirements
 
+ApkDrop only works on a de-Googled setup:
+
 - Android 8.0 or newer
+- Google Play removed or disabled, **microG installed**, and the microG **App Installer** feature turned on.
 - For **Trigger micro-g**:
   - microG Companion 0.3.10 or newer
   - **App Installer** enabled in microG settings
@@ -42,7 +45,12 @@ gradle assembleDebug
 
 ## Troubleshooting
 
-If **Trigger micro-g** closes with result code `0`, the install was cancelled. Check the requirements above, then try reinstalling ApkDrop.
+ApkDrop shows the result of the installer:
+
+- `1 (success)` — the installer finished the install.
+- `0 (cancelled)` — the install was cancelled. Check the requirements above, then try reinstalling ApkDrop.
+
+Older versions showed the raw result code `-1`, which is the same as `1 (success)`.
 
 ## Disclaimer
 
