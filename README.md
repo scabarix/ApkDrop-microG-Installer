@@ -1,5 +1,7 @@
 # ApkDrop
 
+<img src="docs/icon.jpg" width="96" alt="ApkDrop icon"> <img src="docs/preview.webp" width="300" alt="ApkDrop screenshot">
+
 A small Material 3 Android app that installs APKs through the microG Companion installer, so apps can be recorded as installed by `com.android.vending`. No editing `packages.xml`.
 
 ## Features
@@ -36,7 +38,8 @@ ApkDrop only works on a de-Googled setup:
 
 Every version gets its own release and its own git tag:
 
-- `v9.2` — ApkDrop 9.2 (latest)
+- `v9.3` — ApkDrop 9.3 (latest)
+- `v9.2` — ApkDrop 9.2
 - `v9.1` — ApkDrop 9.1
 - `v9.0` — ApkDrop 9.0
 - `v8.3` — ApkDrop 8.3
