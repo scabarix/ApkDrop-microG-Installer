@@ -5,9 +5,10 @@ A small Material 3 Android app that installs APKs through the microG Companion i
 ## Features
 
 - **Pick APK** with the Android file picker, or open an APK with ApkDrop
+- **Batch install:** pick several `.apk` files at once. ApkDrop goes through them one by one
 - **Trigger micro-g:** hands the APK to the microG Companion App Installer
-- **Pick installer:** send the APK to any installer activity on your device
-- Material You colors, bouncy progress-fill buttons and a settings sheet
+- **Pick installer:** send the APK to any installer activity on your device. `.xapk`, `.apkm` and `.apks` files go to an installer that handles them
+- **Inter** typeface, Material 3 shapes on the background, Material You colors, bouncy progress-fill buttons and a settings sheet
 - Share an APK to ApkDrop
 - Status card showing whether the microG installer was found
 - **Signature check** on the picked APK: SHA-256 of the signing certificate, the signer name, and a check against the installed version

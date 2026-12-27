@@ -4,7 +4,13 @@ import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
+import android.content.res.TypedArray;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.drawable.ClipDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.view.Gravity;
@@ -50,7 +56,13 @@ public class MainActivity extends AppCompatActivity {
     private static final String APK = "application/vnd.android.package-archive";
     private static final String VENDING = "com.android.vending";
     private static final String MICROG_ACTION = "org.microg.vending.action.INSTALL_PACKAGE";
+    private static final String XAPK = "application/xapk-package-archive";
+    private static final String APKM = "application/x-apkm";
+    private static final String ZIP = "application/zip";
+    private static final String[] MIMES = {APK, XAPK, APKM, ZIP, "application/octet-stream"};
     private static final int PICK = 1, RUN = 2, EXPORT = 3;
+    private final List<Uri> queue = new ArrayList<>();
+    private int total;
     private String exportKind;
     private String lastPackage, lastVersion, lastSha, lastFile;
     private Uri apk;
@@ -76,10 +88,13 @@ public class MainActivity extends AppCompatActivity {
                 == Configuration.UI_MODE_NIGHT_YES;
         if (night && prefs.getBoolean("black", false)) getTheme().applyStyle(R.style.PureBlack, true);
         setContentView(R.layout.main);
+        findViewById(R.id.root).setBackground(new Backdrop(shapes()));
         status = findViewById(R.id.status);
         status.setText("No APK yet\n" + microgInfo());
         action(R.id.pick, () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                .addCategory(Intent.CATEGORY_OPENABLE).setType(APK), PICK));
+                .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                .putExtra(Intent.EXTRA_MIME_TYPES, MIMES)
+                .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), PICK));
         action(R.id.installer, this::pickInstaller);
         action(R.id.microg, this::triggerMicrog);
         action(R.id.settings, this::showSettings);
@@ -89,6 +104,18 @@ public class MainActivity extends AppCompatActivity {
         else if (state == null && Intent.ACTION_SEND.equals(getIntent().getAction())) {
             setApk(getIntent().getParcelableExtra(Intent.EXTRA_STREAM));
         }
+    }
+
+    private int[] shapes() {
+        int[] attrs = {com.google.android.material.R.attr.colorPrimaryContainer,
+                com.google.android.material.R.attr.colorSecondaryContainer,
+                com.google.android.material.R.attr.colorTertiaryContainer,
+                android.R.attr.colorBackground};
+        int[] out = new int[attrs.length];
+        TypedArray a = getTheme().obtainStyledAttributes(attrs);
+        for (int i = 0; i < out.length; i++) out[i] = a.getColor(i, 0);
+        a.recycle();
+        return out;
     }
 
     private void action(int id, Runnable task) {
@@ -188,16 +215,58 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void setApk(Uri uri) {
+        setApk(uri, "");
+    }
+
+    private void setApk(Uri uri, String prefix) {
         if (uri == null) return;
         apk = uri;
         lastFile = uri.getLastPathSegment();
         lastPackage = lastVersion = lastSha = null;
-        status.setText("Picked: " + lastFile + "\nChecking signature...\n" + microgInfo());
+        String type = mimeOf(uri);
+        if (!APK.equals(type)) {
+            findViewById(R.id.microg).setVisibility(View.GONE);
+            status.setText(prefix + "Picked: " + lastFile + "\nArchive " + type
+                    + ". Use Pick installer with an installer that handles split packages." + "\n" + microgInfo());
+            return;
+        }
+        status.setText(prefix + "Picked: " + lastFile + "\nChecking signature...\n" + microgInfo());
         findViewById(R.id.microg).setVisibility(View.VISIBLE);
         new Thread(() -> {
             String text = inspect(uri);
-            runOnUiThread(() -> status.setText("Picked: " + lastFile + "\n" + text + "\n" + microgInfo()));
+            runOnUiThread(() -> status.setText(prefix + "Picked: " + lastFile + "\n" + text + "\n" + microgInfo()));
         }).start();
+    }
+
+    private static String mimeByName(String name) {
+        String n = name == null ? "" : name.toLowerCase(java.util.Locale.US);
+        if (n.endsWith(".xapk")) return XAPK;
+        if (n.endsWith(".apkm")) return APKM;
+        if (n.endsWith(".apks") || n.endsWith(".zip")) return ZIP;
+        return APK;
+    }
+
+    private String mimeOf(Uri uri) {
+        String byName = mimeByName(uri.getLastPathSegment());
+        if (!APK.equals(byName)) return byName;
+        String type = getContentResolver().getType(uri);
+        if (XAPK.equals(type) || APKM.equals(type) || ZIP.equals(type)) return type;
+        return APK;
+    }
+
+    private void setQueue(List<Uri> uris) {
+        queue.clear();
+        total = uris.size();
+        queue.addAll(uris);
+        next();
+    }
+
+    private void next() {
+        if (queue.isEmpty()) return;
+        Uri uri = queue.remove(0);
+        String prefix = total > 1 ? "File " + (total - queue.size()) + " of " + total + "\n" : "";
+        setApk(uri, prefix);
+        if (prefs.getBoolean("auto", false)) triggerMicrog();
     }
 
     private String inspect(Uri uri) {
@@ -219,7 +288,10 @@ public class MainActivity extends AppCompatActivity {
                 ? pm.getPackageArchiveInfo(path, PackageManager.PackageInfoFlags.of(flags))
                 : pm.getPackageArchiveInfo(path, flags);
         copy.delete();
-        if (info == null) return "Cannot read the package info";
+        if (info == null) {
+            return "Cannot read the package info."
+                    + "\nThis file may be a split package. Use Pick installer for it.";
+        }
         lastPackage = info.packageName;
         lastVersion = info.versionName + " (" + info.versionCode + ")";
         StringBuilder out = new StringBuilder();
@@ -372,6 +444,11 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void triggerMicrog() {
+        if (apk == null) { status.setText("Pick an APK first"); return; }
+        if (!APK.equals(mimeOf(apk))) {
+            status.setText("Trigger microG takes one .apk file only.\nUse Pick installer for archives.");
+            return;
+        }
         for (int variant = 0; variant < 3; variant++) {
             Intent i = new Intent(MICROG_ACTION).setPackage(VENDING);
             if (variant == 0) i.setDataAndType(apk, APK);
@@ -397,8 +474,9 @@ public class MainActivity extends AppCompatActivity {
         }
         Map<String, Intent> targets = new LinkedHashMap<>();
         for (String action : new String[]{Intent.ACTION_VIEW, Intent.ACTION_INSTALL_PACKAGE}) {
-            Intent base = new Intent(action).setDataAndType(apk, APK)
+            Intent base = new Intent(action).setDataAndType(apk, mimeOf(apk))
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            base.setClipData(ClipData.newRawUri("package", apk));
             for (ResolveInfo r : getPackageManager().queryIntentActivities(base, PackageManager.MATCH_ALL)) {
                 if (r.activityInfo.packageName.equals(getPackageName())) continue;
                 ComponentName c = new ComponentName(r.activityInfo.packageName, r.activityInfo.name);
@@ -429,14 +507,27 @@ public class MainActivity extends AppCompatActivity {
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         if (request == PICK && result == RESULT_OK && data != null) {
-            setApk(data.getData());
-            if (prefs.getBoolean("auto", false)) triggerMicrog();
+            List<Uri> uris = new ArrayList<>();
+            ClipData clip = data.getClipData();
+            if (clip != null) {
+                for (int i = 0; i < clip.getItemCount(); i++) {
+                    if (clip.getItemAt(i).getUri() != null) uris.add(clip.getItemAt(i).getUri());
+                }
+            } else if (data.getData() != null) {
+                uris.add(data.getData());
+            }
+            if (!uris.isEmpty()) setQueue(uris);
         }
         if (request == RUN) {
             stopFill();
-            String extra = data == null || data.getExtras() == null ? "" : "\n" + data.getExtras().keySet();
-            status.setText("Installer closed, result: " + resultName(result) + extra);
-            addLog(resultName(result));
+            String name = resultName(result);
+            addLog(name);
+            if (queue.isEmpty()) {
+                status.setText("Installer closed. Result: " + name
+                        + "\nSaved to the install log on this device."
+                        + "\nSettings > Export install list gives JSON or CSV.");
+            }
+            next();
         }
         if (request == EXPORT) {
             if (result != RESULT_OK || data == null || data.getData() == null) {
@@ -451,6 +542,42 @@ public class MainActivity extends AppCompatActivity {
                 status.setText("Export failed: " + e);
             }
         }
+    }
+
+    private static final class Backdrop extends Drawable {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final int[] colors;
+
+        Backdrop(int[] colors) { this.colors = colors; }
+
+        private static int tint(int color, int alpha) {
+            return (color & 0x00FFFFFF) | (alpha << 24);
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            Rect b = getBounds();
+            float w = b.width(), h = b.height();
+            paint.setColor(colors[3]);
+            canvas.drawRect(b, paint);
+            paint.setColor(tint(colors[0], 0x2E));
+            canvas.drawCircle(w * 0.95f, h * 0.04f, w * 0.62f, paint);
+            paint.setColor(tint(colors[1], 0x24));
+            canvas.save();
+            canvas.rotate(-16f, w * 0.5f, h * 0.8f);
+            canvas.drawRoundRect(new RectF(-w * 0.35f, h * 0.55f, w * 0.62f, h * 1.02f),
+                    w * 0.10f, w * 0.10f, paint);
+            canvas.restore();
+            paint.setColor(tint(colors[2], 0x22));
+            canvas.drawCircle(w * 0.08f, h * 0.36f, w * 0.26f, paint);
+            paint.setColor(tint(colors[0], 0x1C));
+            canvas.drawRoundRect(new RectF(w * 0.55f, h * 0.42f, w * 1.05f, h * 0.72f),
+                    w * 0.08f, w * 0.08f, paint);
+        }
+
+        @Override public void setAlpha(int alpha) { }
+        @Override public void setColorFilter(android.graphics.ColorFilter filter) { }
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
     }
 
     private static String resultName(int result) {
