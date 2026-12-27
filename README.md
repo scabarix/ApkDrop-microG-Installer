@@ -1,6 +1,12 @@
 # ApkDrop
 
-<img src="docs/icon.jpg" width="96" alt="ApkDrop icon"> <img src="docs/preview.webp" width="300" alt="ApkDrop screenshot">
+<img src="docs/icon.jpg" width="96" alt="ApkDrop icon">
+
+| Install details | Settings |
+| --- | --- |
+| <img src="docs/preview-details.webp" width="260" alt="ApkDrop with a picked APK"> | <img src="docs/preview-settings.webp" width="260" alt="ApkDrop settings sheet"> |
+
+<img src="docs/preview.webp" width="300" alt="ApkDrop start screen">
 
 A small Material 3 Android app that installs APKs through the microG Companion installer, so apps can be recorded as installed by `com.android.vending`. No editing `packages.xml`.
 
