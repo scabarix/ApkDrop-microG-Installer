@@ -94,6 +94,7 @@ public class MainActivity extends AppCompatActivity {
                 new androidx.core.view.WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView());
         ctl.setAppearanceLightStatusBars(!night);
         ctl.setAppearanceLightNavigationBars(!night);
+        linkHint();
         status = findViewById(R.id.status);
         status.setText("No APK yet\n" + microgInfo());
         action(R.id.pick, () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
@@ -121,6 +122,26 @@ public class MainActivity extends AppCompatActivity {
         for (int i = 0; i < out.length; i++) out[i] = a.getColor(i, 0);
         a.recycle();
         return out;
+    }
+
+    /** Makes AntiSplit-M in the bottom note a link to its GitHub page. */
+    private void linkHint() {
+        final String url = "https://github.com/AbdurazaaqMohammed/AntiSplit-M";
+        TextView hint = findViewById(R.id.hint);
+        android.text.SpannableString text =
+                new android.text.SpannableString(hint.getText().toString());
+        int start = text.toString().indexOf("AntiSplit-M");
+        if (start < 0) return;
+        int end = start + "AntiSplit-M".length();
+        android.text.style.ClickableSpan link = new android.text.style.ClickableSpan() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+            }
+        };
+        text.setSpan(link, start, end, 0);
+        text.setSpan(new android.text.style.UnderlineSpan(), start, end, 0);
+        hint.setText(text);
+        hint.setMovementMethod(android.text.method.LinkMovementMethod.getInstance());
     }
 
     private static int mix(int from, int to, float t) {
