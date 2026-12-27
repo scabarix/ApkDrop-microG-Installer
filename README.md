@@ -36,12 +36,40 @@ ApkDrop only works on a de-Googled setup:
 
 Every version gets its own release and its own git tag:
 
-- `v9.1` — ApkDrop 9.1 (latest)
+- `v9.2` — ApkDrop 9.2 (latest)
+- `v9.1` — ApkDrop 9.1
 - `v9.0` — ApkDrop 9.0
 - `v8.3` — ApkDrop 8.3
 - `ApkDropV2` — the old single release, holds 8.2
 
 Get the newest APK from the [Releases page](https://github.com/scabarix/ApkDrop-microG-Installer/releases/latest). The file name is always `ApkDropV2-<version>-release.apk`.
+
+## Signed releases
+
+Every release carries two signatures:
+
+- **APK signature** from the release keystore. `apksigner verify --print-certs ApkDropV2-<version>-release.apk` shows the certificate SHA-256: `e77692c724011243fe849027ef062e7786ae0a70b8d3c6dab5cf4d4dff69623e`.
+- **GPG signature** as a detached file `ApkDropV2-<version>-release.apk.asc` next to the APK.
+
+GPG key fingerprint: `B7D38AAF728315B758BF43ABD7099D03BDA3203D` (`ApkDrop releases <niko@localhost>`). The public key is in the release as `apkdrop-signing-key.asc`.
+
+Check a download:
+
+```bash
+gpg --import apkdrop-signing-key.asc
+gpg --verify ApkDropV2-9.2-release.apk.asc ApkDropV2-9.2-release.apk
+```
+
+A good result says `Good signature from "ApkDrop releases <niko@localhost>"`.
+
+Sign a new release:
+
+```bash
+export GNUPGHOME=$HOME/.config/apkdrop/gnupg
+gpg --armor --detach-sign --output ApkDropV2-<version>-release.apk.asc ApkDropV2-<version>-release.apk
+```
+
+The private GPG key and its password live in `~/.config/apkdrop/gnupg`, outside the repo. Keep a backup: without the key you cannot sign updates, and without the release keystore Android refuses the APK.
 
 ## Build
 

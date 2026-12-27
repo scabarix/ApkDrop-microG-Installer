@@ -120,6 +120,7 @@ public class MainActivity extends AppCompatActivity {
         } else {
             registerReceiver(splitResult, filter);
         }
+        showWhatsNew();
         String saved = state == null ? null : state.getString("apk");
         if (state == null && restoreQueue()) {
             // the saved batch continues on its own
@@ -128,6 +129,26 @@ public class MainActivity extends AppCompatActivity {
         else if (state == null && Intent.ACTION_SEND.equals(getIntent().getAction())) {
             setApk(getIntent().getParcelableExtra(Intent.EXTRA_STREAM));
         }
+    }
+
+    /** Shows the changelog once after an update, not on the first install. */
+    private void showWhatsNew() {
+        int now;
+        try {
+            PackageInfo p = getPackageManager().getPackageInfo(getPackageName(), 0);
+            now = Build.VERSION.SDK_INT >= 28 ? (int) p.getLongVersionCode() : p.versionCode;
+        } catch (PackageManager.NameNotFoundException e) {
+            return;
+        }
+        int seen = prefs.getInt("seen", 0);
+        if (seen == now) return;
+        prefs.edit().putInt("seen", now).apply();
+        if (seen == 0) return;
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.changelog_title)
+                .setMessage(R.string.changelog_body)
+                .setPositiveButton("OK", null)
+                .show();
     }
 
     private int[] shapes() {

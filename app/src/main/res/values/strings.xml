@@ -1,0 +1,4 @@
+<resources>
+    <string name="changelog_title">What is new in 9.2</string>
+    <string name="changelog_body">· Split archives: pick an .xapk, .apkm or .apks and ApkDrop sends all parts to Android in one session\n· Save installed APK: keep the file of an app that is already on the phone\n· Details before install: size, SDK levels, ABIs, permissions\n· Warning when the APK is older than the installed version\n· Install log inside the app, tap an entry to load that file again\n· MicroG help dialog\n· Releases are signed with GPG too: the .asc file sits next to the APK</string>
+</resources>

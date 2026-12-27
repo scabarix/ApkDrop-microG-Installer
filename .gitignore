@@ -1,4 +1,5 @@
 *.apk
+*.asc
 *.jks
 *.keystore
 keystore.properties
