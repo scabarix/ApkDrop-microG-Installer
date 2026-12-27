@@ -34,5 +34,9 @@
             android:id="@+id/microg" android:text="Trigger microG" android:textSize="16sp" android:visibility="gone"
             app:cornerRadius="32dp" android:layout_marginTop="12dp"
             android:layout_width="match_parent" android:layout_height="68dp" />
+        <TextView android:id="@+id/hint" android:alpha="0.55" android:textSize="12sp"
+            android:gravity="center" android:layout_marginTop="24dp" android:lineSpacingExtra="2dp"
+            android:text="Need to install a split APK, .xapk or .apkm? Merge it into one .apk with any anti-split tool first, then pick that file here."
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
     </LinearLayout>
 </ScrollView>
