@@ -1,5 +1,114 @@
 <resources>
-    <string name="changelog_title">What is new in 9.3</string>
-    <string name="changelog_body">· New app icon: a download arrow into a tray
-· Split archives: pick an .xapk, .apkm or .apks and ApkDrop sends all parts to Android in one session\n· Save installed APK: keep the file of an app that is already on the phone\n· Details before install: size, SDK levels, ABIs, permissions\n· Warning when the APK is older than the installed version\n· Install log inside the app, tap an entry to load that file again\n· MicroG help dialog\n· Releases are signed with GPG too: the .asc file sits next to the APK</string>
+    <string name="app_title">ApkDrop</string>
+    <string name="settings">Settings</string>
+    <string name="pick_apk">Pick APK</string>
+    <string name="pick_installer">Pick installer</string>
+    <string name="trigger_microg">Trigger microG</string>
+    <string name="save_installed">Save installed APK</string>
+    <string name="install_log">Install log</string>
+    <string name="hint">Pick a split APK, .xapk, .apkm or .apks here: ApkDrop sends all its parts to Android at once. You can also merge it into one .apk with AntiSplit-M first.</string>
+
+    <string name="ok">OK</string>
+    <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
+    <string name="install">Install</string>
+    <string name="save">Save</string>
+    <string name="export">Export</string>
+    <string name="unknown_value">unknown</string>
+
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme">Theme: %1$s</string>
+    <string name="dynamic_colors">Material You colors</string>
+    <string name="pure_black">Pure black in dark mode</string>
+    <string name="bouncy">Bouncy buttons</string>
+    <string name="haptics">Haptic feedback</string>
+    <string name="auto_trigger">Trigger microG right after picking</string>
+    <string name="export_list">Export install list</string>
+    <string name="microg_help">MicroG help</string>
+
+    <string name="no_apk_yet">No APK yet</string>
+    <string name="batch_restored">Batch restored from the last run</string>
+    <string name="pick_first">Pick an APK first</string>
+    <string name="reading">Reading %1$s...</string>
+    <string name="file_of">File %1$d of %2$d\n</string>
+    <string name="opening">Opening %1$s</string>
+    <string name="failed">Failed: %1$s</string>
+    <string name="cannot_read_file">Cannot read this file</string>
+    <string name="cannot_read_file_reason">Cannot read this file: %1$s</string>
+    <string name="no_work_folder">cannot make a work folder</string>
+
+    <string name="picked">Picked: %1$s</string>
+    <string name="archive_picked">Archive %1$s. ApkDrop can send all its parts to Android.</string>
+    <string name="checking">Checking signature...</string>
+    <string name="no_package_info">Cannot read the package info.\nThis file may be a split package. Use Pick installer for it.</string>
+    <string name="size">Size: %1$s MB</string>
+    <string name="sdk">Min SDK: %1$d, target SDK: %2$d</string>
+    <string name="abis">ABIs: %1$s</string>
+    <string name="abis_none">none (Java only)</string>
+    <string name="permissions">Permissions (%1$d): %2$s</string>
+    <string name="more">, and %1$d more</string>
+    <string name="signer">Signer: %1$s</string>
+    <string name="signer_unknown">Signer: unknown (split APK, not read yet)</string>
+    <string name="sha256">SHA-256: %1$s</string>
+    <string name="not_installed">Not installed yet</string>
+    <string name="signer_matches">Signer matches the installed version</string>
+    <string name="signer_differs">Signer DIFFERS from the installed version. Android will refuse this update.</string>
+    <string name="older_version">OLDER than the installed version (%1$d). Android will refuse this update.</string>
+
+    <string name="microg_found">MicroG installer found (%1$s)</string>
+    <string name="microg_missing">MicroG installer not found (needs microG Companion 0.3.10+)</string>
+    <string name="microg_apk_only">Trigger microG takes one .apk file only.\nUse Pick installer for archives.</string>
+    <string name="no_microg_handler">Nothing answers the microG install action\n%1$s</string>
+    <string name="no_installer">No installer found</string>
+    <string name="pick_installer_title">Pick installer</string>
+    <string name="microg_not_found">MicroG not found</string>
+    <string name="microg_not_found_text">ApkDrop sends the APK to microG Companion.\nInstall microG Companion 0.3.10 or newer, allow installs for it, then try again.\nTo install without microG, use Pick installer.</string>
+    <string name="microg_page">microG page</string>
+
+    <string name="result_done">Installer closed. Result: %1$s\nSaved to the install log on this device.\nSettings > Export install list gives JSON or CSV.</string>
+    <string name="export_cancelled">Export cancelled</string>
+    <string name="export_no_file">Export failed: cannot open the file</string>
+    <string name="export_failed">Export failed: %1$s</string>
+    <string name="exported">Exported %1$d entries to %2$s</string>
+    <string name="save_cancelled">Save cancelled</string>
+    <string name="save_no_file">Save failed: cannot open the file</string>
+    <string name="save_failed">Save failed: %1$s</string>
+    <string name="saved">Saved %1$s</string>
+
+    <string name="split_title">Split archive</string>
+    <string name="split_ask">Install every part of this archive in one Android session?</string>
+    <string name="split_left">Picked: %1$s\nArchive %2$s. Tap Pick installer to open it in another app.</string>
+    <string name="split_cannot_read">Cannot read this archive: %1$s</string>
+    <string name="allow_installs">Allow installs for ApkDrop, then try again</string>
+    <string name="split_no_parts">No .apk parts inside this archive.</string>
+    <string name="split_two_apps">The parts belong to different apps: %1$s and %2$s.</string>
+    <string name="split_no_base">No base .apk inside this archive.</string>
+    <string name="split_failed">Split install failed: %1$s</string>
+    <string name="split_sent">Sent %1$d parts to Android. Confirm the install.</string>
+    <string name="split_from_notification">Confirm the install from the notification.</string>
+    <string name="split_result">Split install: %1$s</string>
+    <string name="split_file">split archive</string>
+
+    <string name="copying_obb">Copying the OBB data...</string>
+    <string name="allow_all_files">Allow all files access to copy the OBB data, then pick the archive again.</string>
+    <string name="obb_copied">Copied %1$d OBB files to Android/obb/%2$s</string>
+    <string name="obb_failed">Cannot copy the OBB data: %1$s</string>
+
+    <string name="save_title">Save an installed APK</string>
+    <string name="save_text">After you delete the app you still keep its file.\nA split app is saved as one .apks archive.</string>
+    <string name="save_hint">package name, like com.example.app</string>
+    <string name="type_package">Type a package name</string>
+    <string name="choose_where">Choose where to keep %1$s</string>
+    <string name="cannot_read_pkg">Cannot read %1$s: %2$s</string>
+
+    <string name="log_empty">The install log is empty</string>
+    <string name="log_title">Install log (%1$d)</string>
+    <string name="log_no_file">This entry has no saved file</string>
+    <string name="log_prefix">From the log\n</string>
+    <string name="log_cannot_open">Cannot open this file any more: %1$s</string>
+
+    <string name="changelog_title">What is new in 9.4</string>
+    <string name="changelog_body">· OBB data inside .xapk archives is copied to Android/obb\n· The app speaks Russian now; the language follows the phone\n· TalkBack reads the status card out loud\n· Split archives: pick an .xapk, .apkm or .apks and ApkDrop sends all parts to Android in one session\n· Save installed APK, install details, downgrade warning, install log, microG help</string>
 </resources>

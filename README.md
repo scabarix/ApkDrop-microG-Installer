@@ -17,6 +17,8 @@ A small Material 3 Android app that installs APKs through the microG Companion i
 - **Trigger micro-g:** hands the APK to the microG Companion App Installer
 - **Pick installer:** send the APK to any installer activity on your device
 - **Split archives:** pick an `.xapk`, `.apkm` or `.apks` file and ApkDrop unpacks every part and sends them to Android in one install session. The base `.apk` goes first, then the splits. To merge splits into a single `.apk` instead, use [AntiSplit-M](https://github.com/AbdurazaaqMohammed/AntiSplit-M)
+- **OBB data:** the OBB files inside an `.xapk` are copied to `Android/obb/<package>` after the install, so big games work
+- **Russian and English:** the app follows the phone language, and TalkBack reads the status card out loud
 - **Save installed APK:** type a package name and save that app's APK (a split app is saved as one `.apks` archive) to any place you choose
 - **Details before install:** size, min and target SDK, ABIs, permissions, and a warning when the APK is older than the installed version
 - **Install log button:** shows the history in the app; tap an entry to load that file again, or export the list
@@ -33,6 +35,7 @@ A small Material 3 Android app that installs APKs through the microG Companion i
 ApkDrop only works on a de-Googled setup:
 
 - Android 8.0 or newer
+- **All files access** if you want the OBB data from `.xapk` archives to be copied
 - Google Play removed or disabled, **microG installed**, and the microG **App Installer** feature turned on.
 - For **Trigger micro-g**:
   - microG Companion 0.3.10 or newer
@@ -44,7 +47,8 @@ ApkDrop only works on a de-Googled setup:
 
 Every version gets its own release and its own git tag:
 
-- `v9.3` — ApkDrop 9.3 (latest)
+- `v9.4` — ApkDrop 9.4 (latest)
+- `v9.3` — ApkDrop 9.3
 - `v9.2` — ApkDrop 9.2
 - `v9.1` — ApkDrop 9.1
 - `v9.0` — ApkDrop 9.0
@@ -66,7 +70,7 @@ Check a download:
 
 ```bash
 gpg --import apkdrop-signing-key.asc
-gpg --verify ApkDropV2-9.2-release.apk.asc ApkDropV2-9.2-release.apk
+gpg --verify ApkDropV2-9.4-release.apk.asc ApkDropV2-9.4-release.apk
 ```
 
 A good result says `Good signature from "ApkDrop releases <niko@localhost>"`.
@@ -127,7 +131,8 @@ Keep the keystore and the passwords out of git. All later updates must use the s
 
 ## Limitations
 
-- Split packages (`.apks`, `.xapk`) are installed part by part, not merged into one file. OBB data inside `.xapk` archives is not installed.
+- Split packages (`.apks`, `.xapk`) are installed part by part, not merged into one file.
+- OBB data from an `.xapk` needs the **All files access** permission. On Android 11 and newer ApkDrop asks for it after the install. Without it, the app installs but its data does not.
 - A batch continues after a restart of the app, but only while the file grants last.
 - Builds up to 5.0 were debug builds. Uninstall that version once before you install 6.0. Later updates install over each other.
 

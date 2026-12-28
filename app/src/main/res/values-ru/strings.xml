@@ -1,0 +1,113 @@
+<resources>
+    <string name="settings">Настройки</string>
+    <string name="pick_apk">Выбрать APK</string>
+    <string name="pick_installer">Выбрать установщик</string>
+    <string name="trigger_microg">Запустить microG</string>
+    <string name="save_installed">Сохранить установленный APK</string>
+    <string name="install_log">Журнал установок</string>
+    <string name="hint">Выберите здесь split APK, .xapk, .apkm или .apks: ApkDrop передаст все части в Android сразу. Можно также склеить их в один .apk в AntiSplit-M.</string>
+
+    <string name="ok">ОК</string>
+    <string name="cancel">Отмена</string>
+    <string name="close">Закрыть</string>
+    <string name="install">Установить</string>
+    <string name="save">Сохранить</string>
+    <string name="export">Экспорт</string>
+    <string name="unknown_value">неизвестно</string>
+
+    <string name="theme_system">Системная</string>
+    <string name="theme_light">Светлая</string>
+    <string name="theme_dark">Тёмная</string>
+    <string name="theme">Тема: %1$s</string>
+    <string name="dynamic_colors">Цвета Material You</string>
+    <string name="pure_black">Чистый чёрный в тёмной теме</string>
+    <string name="bouncy">Пружинящие кнопки</string>
+    <string name="haptics">Отклик вибрацией</string>
+    <string name="auto_trigger">Запускать microG сразу после выбора</string>
+    <string name="export_list">Экспорт журнала установок</string>
+    <string name="microg_help">Помощь по microG</string>
+
+    <string name="no_apk_yet">APK пока не выбран</string>
+    <string name="batch_restored">Очередь восстановлена с прошлого запуска</string>
+    <string name="pick_first">Сначала выберите APK</string>
+    <string name="reading">Читаю %1$s...</string>
+    <string name="file_of">Файл %1$d из %2$d\n</string>
+    <string name="opening">Открываю %1$s</string>
+    <string name="failed">Не вышло: %1$s</string>
+    <string name="cannot_read_file">Не могу прочитать этот файл</string>
+    <string name="cannot_read_file_reason">Не могу прочитать этот файл: %1$s</string>
+    <string name="no_work_folder">не могу создать рабочую папку</string>
+
+    <string name="picked">Выбран: %1$s</string>
+    <string name="archive_picked">Архив %1$s. ApkDrop может передать все части в Android.</string>
+    <string name="checking">Проверяю подпись...</string>
+    <string name="no_package_info">Не могу прочитать данные пакета.\nВозможно, это split-пакет. Для него используйте «Выбрать установщик».</string>
+    <string name="size">Размер: %1$s МБ</string>
+    <string name="sdk">Min SDK: %1$d, target SDK: %2$d</string>
+    <string name="abis">ABI: %1$s</string>
+    <string name="abis_none">нет (только Java)</string>
+    <string name="permissions">Разрешения (%1$d): %2$s</string>
+    <string name="more">, и ещё %1$d</string>
+    <string name="signer">Подпись: %1$s</string>
+    <string name="signer_unknown">Подпись: неизвестна (split APK)</string>
+    <string name="sha256">SHA-256: %1$s</string>
+    <string name="not_installed">Ещё не установлено</string>
+    <string name="signer_matches">Подпись совпадает с установленной версией</string>
+    <string name="signer_differs">Подпись ОТЛИЧАЕТСЯ от установленной версии. Android откажет в обновлении.</string>
+    <string name="older_version">СТАРШЕ установленной версии (%1$d). Android откажет в обновлении.</string>
+
+    <string name="microg_found">Установщик microG найден (%1$s)</string>
+    <string name="microg_missing">Установщик microG не найден (нужен microG Companion 0.3.10+)</string>
+    <string name="microg_apk_only">Для microG нужен один файл .apk.\nДля архивов используйте «Выбрать установщик».</string>
+    <string name="no_microg_handler">Никто не отвечает на действие установки microG\n%1$s</string>
+    <string name="no_installer">Установщик не найден</string>
+    <string name="pick_installer_title">Выберите установщик</string>
+    <string name="microg_not_found">microG не найден</string>
+    <string name="microg_not_found_text">ApkDrop передаёт APK в microG Companion.\nУстановите microG Companion 0.3.10 или новее, разрешите ему установку и повторите.\nЧтобы ставить без microG, используйте «Выбрать установщик».</string>
+    <string name="microg_page">Страница microG</string>
+
+    <string name="result_done">Установщик закрыт. Результат: %1$s\nЗапись сохранена в журнал на этом устройстве.\nНастройки → Экспорт журнала установок даёт JSON или CSV.</string>
+    <string name="export_cancelled">Экспорт отменён</string>
+    <string name="export_no_file">Экспорт не вышел: не могу открыть файл</string>
+    <string name="export_failed">Экспорт не вышел: %1$s</string>
+    <string name="exported">Экспортировано записей: %1$d в %2$s</string>
+    <string name="save_cancelled">Сохранение отменено</string>
+    <string name="save_no_file">Сохранение не вышло: не могу открыть файл</string>
+    <string name="save_failed">Сохранение не вышло: %1$s</string>
+    <string name="saved">Сохранено: %1$s</string>
+
+    <string name="split_title">Split-архив</string>
+    <string name="split_ask">Установить все части архива в одной сессии Android?</string>
+    <string name="split_left">Выбран: %1$s\nАрхив %2$s. Нажмите «Выбрать установщик», чтобы открыть его в другом приложении.</string>
+    <string name="split_cannot_read">Не могу прочитать архив: %1$s</string>
+    <string name="allow_installs">Разрешите установку для ApkDrop и повторите</string>
+    <string name="split_no_parts">В архиве нет частей .apk.</string>
+    <string name="split_two_apps">Части от разных приложений: %1$s и %2$s.</string>
+    <string name="split_no_base">В архиве нет base .apk.</string>
+    <string name="split_failed">Установка split-архива не вышла: %1$s</string>
+    <string name="split_sent">Передал частей в Android: %1$d. Подтвердите установку.</string>
+    <string name="split_from_notification">Подтвердите установку из уведомления.</string>
+    <string name="split_result">Установка split: %1$s</string>
+    <string name="split_file">split-архив</string>
+
+    <string name="copying_obb">Копирую данные OBB...</string>
+    <string name="allow_all_files">Разрешите доступ ко всем файлам, чтобы скопировать OBB, и выберите архив снова.</string>
+    <string name="obb_copied">Скопировал файлов OBB: %1$d в Android/obb/%2$s</string>
+    <string name="obb_failed">Не могу скопировать данные OBB: %1$s</string>
+
+    <string name="save_title">Сохранить установленный APK</string>
+    <string name="save_text">После удаления приложения файл останется у вас.\nSplit-приложение сохраняется одним архивом .apks.</string>
+    <string name="save_hint">имя пакета, например com.example.app</string>
+    <string name="type_package">Введите имя пакета</string>
+    <string name="choose_where">Выберите, где сохранить %1$s</string>
+    <string name="cannot_read_pkg">Не могу прочитать %1$s: %2$s</string>
+
+    <string name="log_empty">Журнал пуст</string>
+    <string name="log_title">Журнал установок (%1$d)</string>
+    <string name="log_no_file">У этой записи нет сохранённого файла</string>
+    <string name="log_prefix">Из журнала\n</string>
+    <string name="log_cannot_open">Этот файл больше не открывается: %1$s</string>
+
+    <string name="changelog_title">Что нового в 9.4</string>
+    <string name="changelog_body">· Данные OBB из .xapk теперь копируются в Android/obb\n· Приложение говорит по-русски; язык берётся из настроек телефона\n· TalkBack читает карточку статуса вслух\n· Split-архивы: выберите .xapk, .apkm или .apks, и ApkDrop передаст все части в Android в одной сессии\n· Сохранение установленного APK, детали, предупреждение об откате, журнал, помощь по microG</string>
+</resources>

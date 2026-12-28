@@ -7,11 +7,11 @@
         android:layout_width="match_parent" android:layout_height="wrap_content">
         <LinearLayout android:gravity="center_vertical"
             android:layout_width="match_parent" android:layout_height="wrap_content">
-            <TextView android:text="ApkDrop" android:textAppearance="?attr/textAppearanceDisplaySmall"
+            <TextView android:text="@string/app_title" android:textAppearance="?attr/textAppearanceDisplaySmall"
                 android:textColor="?attr/colorPrimary" android:layout_weight="1"
                 android:layout_width="0dp" android:layout_height="wrap_content" />
             <com.google.android.material.button.MaterialButton android:id="@+id/settings"
-                style="@style/Widget.Material3.Button.TonalButton" android:text="Settings"
+                style="@style/Widget.Material3.Button.TonalButton" android:text="@string/settings"
                 android:layout_width="wrap_content" android:layout_height="wrap_content" />
         </LinearLayout>
         <com.google.android.material.card.MaterialCardView
@@ -19,32 +19,33 @@
             app:strokeWidth="0dp" android:layout_marginTop="16dp"
             android:layout_width="match_parent" android:layout_height="wrap_content">
             <TextView android:id="@+id/status" android:padding="20dp" android:textIsSelectable="true"
+                android:accessibilityLiveRegion="polite"
                 android:textColor="?attr/colorOnPrimaryContainer"
                 android:layout_width="match_parent" android:layout_height="wrap_content" />
         </com.google.android.material.card.MaterialCardView>
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/pick" android:text="Pick APK" android:textSize="16sp" 
+            android:id="@+id/pick" android:text="@string/pick_apk" android:textSize="16sp" 
             app:cornerRadius="32dp" android:layout_marginTop="12dp"
             android:layout_width="match_parent" android:layout_height="68dp" />
         <com.google.android.material.button.MaterialButton style="@style/Widget.Material3.Button.TonalButton"
-            android:id="@+id/installer" android:text="Pick installer" android:textSize="16sp" 
+            android:id="@+id/installer" android:text="@string/pick_installer" android:textSize="16sp" 
             app:cornerRadius="32dp" android:layout_marginTop="12dp"
             android:layout_width="match_parent" android:layout_height="68dp" />
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/microg" android:text="Trigger microG" android:textSize="16sp" android:visibility="gone"
+            android:id="@+id/microg" android:text="@string/trigger_microg" android:textSize="16sp" android:visibility="gone"
             app:cornerRadius="32dp" android:layout_marginTop="12dp"
             android:layout_width="match_parent" android:layout_height="68dp" />
         <com.google.android.material.button.MaterialButton style="@style/Widget.Material3.Button.TonalButton"
-            android:id="@+id/extract" android:text="Save installed APK" android:textSize="16sp"
+            android:id="@+id/extract" android:text="@string/save_installed" android:textSize="16sp"
             app:cornerRadius="32dp" android:layout_marginTop="12dp"
             android:layout_width="match_parent" android:layout_height="68dp" />
         <com.google.android.material.button.MaterialButton style="@style/Widget.Material3.Button.TonalButton"
-            android:id="@+id/log" android:text="Install log" android:textSize="16sp"
+            android:id="@+id/log" android:text="@string/install_log" android:textSize="16sp"
             app:cornerRadius="32dp" android:layout_marginTop="12dp"
             android:layout_width="match_parent" android:layout_height="68dp" />
         <TextView android:id="@+id/hint" android:alpha="0.55" android:textSize="12sp"
             android:gravity="center" android:layout_marginTop="24dp" android:lineSpacingExtra="2dp"
-            android:text="Pick a split APK, .xapk, .apkm or .apks here: ApkDrop sends all its parts to Android at once. You can also merge it into one .apk with AntiSplit-M first."
+            android:text="@string/hint"
             android:layout_width="match_parent" android:layout_height="wrap_content" />
     </LinearLayout>
 </ScrollView>
